@@ -2,87 +2,84 @@ package com.example.damflix.navigation
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Details
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.unit.dp
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import com.example.damflix.ui.screens.FormularioPelicula
-import com.example.damflix.ui.screens.ListaPeliculasScreen
-import com.example.damflix.ui.screens.PerfilUsuario
-import com.example.damflix.viewmodel.PeliculaViewModel
-import kotlinx.coroutines.launch
-
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.damflix.DAMFlixApplication
-import com.example.damflix.ui.screens.PantallaDetalleScreen
-import com.example.damflix.viewmodel.DetallePeliculaViewModel
-import com.example.damflix.viewmodel.DetallePeliculaViewModelFactory
+import com.example.damflix.R
+import com.example.damflix.ui.screens.DetallePeliculaCloudScreen
+import com.example.damflix.ui.screens.FormularioPeliculaCloudScreen
+import com.example.damflix.ui.screens.ListaPeliculasCloudScreen
+import com.example.damflix.ui.screens.PantallaExplorarScreen
+import com.example.damflix.ui.screens.PerfilUsuario
+import com.example.damflix.viewmodel.ExplorarViewModel
+import com.example.damflix.viewmodel.FirestorePeliculaViewModel
+import kotlinx.coroutines.launch
 
-sealed class Ruta(val path: String, val label: String, val icon: ImageVector) {
-    object Perfil : Ruta(
-        path = "perfil",
-        label = "Perfil",
-        icon = Icons.Filled.AccountCircle
-    )
+sealed class Ruta(val path: String, val labelResId: Int, val icon: ImageVector) {
+    object Inicio : Ruta("inicio", R.string.menu_inicio, Icons.Default.Home)
+    object Catalogo : Ruta("catalogo", R.string.menu_catalogo, Icons.AutoMirrored.Filled.List)
+    object Formulario : Ruta("alta", R.string.menu_alta, Icons.Default.Add)
+    object Explorar : Ruta("explorar", R.string.menu_explorar, Icons.Default.Public)
 
-    object Listado : Ruta(
-        path = "listado",
-        label = "Mis Películas",
-        icon = Icons.AutoMirrored.Filled.List
-    )
+    // Rutas dinámicas con parámetro String (ID de documento en Firestore)
+    object Detalle : Ruta("detalle/{peliculaId}", R.string.menu_catalogo, Icons.Default.Info) {
+        fun crearRuta(peliculaId: String) = "detalle/$peliculaId"
+    }
 
-    object Formulario : Ruta(
-        path = "alta",
-        label = "Añadir",
-        icon = Icons.Filled.Add
-    )
-
-    object Detalle : Ruta("detalle/{peliculaId}", "Detalle", Icons.Filled.Details) {
-        fun crearRuta(peliculaId: Int) = "detalle/$peliculaId"
+    object Editar : Ruta("editar/{peliculaId}", R.string.titulo_editar_pelicula, Icons.Default.Edit) {
+        fun crearRuta(peliculaId: String) = "editar/$peliculaId"
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppDAMFlixMainScreen(viewModel: PeliculaViewModel) {
+fun AppDAMFlixMainScreen(
+    firestoreViewModel: FirestorePeliculaViewModel,
+    explorarViewModel: ExplorarViewModel
+) {
     val navController = rememberNavController()
-
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-
     val coroutineScope = rememberCoroutineScope()
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val rutaActual = navBackStackEntry?.destination?.route
 
-    val opcionesMenu = listOf(Ruta.Perfil, Ruta.Formulario, Ruta.Listado)
+    // Opciones visibles en el menú lateral
+    val opcionesMenu = listOf(
+        Ruta.Inicio,
+        Ruta.Catalogo,
+        Ruta.Formulario,
+        Ruta.Explorar
+    )
 
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet {
-                //Cabecera
+                // Cabecera
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(24.dp)
                 ) {
                     Text(
-                        text = "DAMFlix - Room ORM",
+                        text = "DAMFlix - Cloud & API",
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -90,14 +87,14 @@ fun AppDAMFlixMainScreen(viewModel: PeliculaViewModel) {
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(12.dp))
 
-                //Opciones del menu
+                // Opciones del menú usando stringResource(opcion.labelResId)
                 opcionesMenu.forEach { opcion ->
+                    val etiqueta = stringResource(id = opcion.labelResId)
                     NavigationDrawerItem(
-                        icon = { Icon(opcion.icon, contentDescription = opcion.label) },
-                        label = { Text(opcion.label) },
+                        icon = { Icon(opcion.icon, contentDescription = etiqueta) },
+                        label = { Text(etiqueta) },
                         selected = rutaActual == opcion.path,
                         onClick = {
-                            //Ciere asíncrono del panel
                             coroutineScope.launch { drawerState.close() }
                             if (rutaActual != opcion.path) {
                                 navController.navigate(opcion.path) {
@@ -115,7 +112,6 @@ fun AppDAMFlixMainScreen(viewModel: PeliculaViewModel) {
             }
         }
     ) {
-        //Contenido principal envuelto en el Scaffold
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -125,54 +121,78 @@ fun AppDAMFlixMainScreen(viewModel: PeliculaViewModel) {
                             Icon(Icons.Default.Menu, contentDescription = "Abrir Menú")
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    )
                 )
             }
         ) { innerPadding ->
             NavHost(
                 navController = navController,
-                startDestination = Ruta.Perfil.path,
+                startDestination = Ruta.Catalogo.path,
                 modifier = Modifier.padding(innerPadding)
             ) {
-                composable(Ruta.Perfil.path) {
+                composable(Ruta.Inicio.path) {
                     PerfilUsuario()
                 }
-                composable(Ruta.Listado.path) {
-                    ListaPeliculasScreen(
-                        viewModel = viewModel,
-                        onPeliculaClick = { peliculaId ->
-                            navController.navigate(Ruta.Detalle.crearRuta(peliculaId))
+
+                composable(Ruta.Catalogo.path) {
+                    ListaPeliculasCloudScreen(
+                        viewModel = firestoreViewModel,
+                        onPeliculaClick = { id -> navController.navigate(Ruta.Detalle.crearRuta(id)) },
+                        onEditarClick = { id -> navController.navigate(Ruta.Editar.crearRuta(id)) }
+                    )
+                }
+
+                // Alta (Modo Creación)
+                composable(Ruta.Formulario.path) {
+                    FormularioPeliculaCloudScreen(
+                        viewModel = firestoreViewModel,
+                        onOperacionCompletada = {
+                            navController.navigate(Ruta.Catalogo.path) {
+                                popUpTo(Ruta.Formulario.path) {
+                                    inclusive = true
+                                }
+                                launchSingleTop = true
+                            }
                         }
                     )
                 }
-                composable(Ruta.Formulario.path) {
-                    FormularioPelicula(viewModel)
+
+                // Edición (Modo Update completo pasando peliculaId)
+                composable(
+                    route = Ruta.Editar.path,
+                    arguments = listOf(navArgument("peliculaId") { type = NavType.StringType })
+                ) { backStackEntry ->
+                    val id = backStackEntry.arguments?.getString("peliculaId") ?: ""
+                    FormularioPeliculaCloudScreen(
+                        peliculaId = id,
+                        viewModel = firestoreViewModel,
+                        onOperacionCompletada = { navController.popBackStack() }
+                    )
                 }
 
+                // Detalle (Consulta por ID en Firestore)
                 composable(
                     route = Ruta.Detalle.path,
-                    arguments = listOf(
-                        navArgument("peliculaId") {
-                            type = NavType.IntType
-                        }
-                    )
+                    arguments = listOf(navArgument("peliculaId") { type = NavType.StringType })
                 ) { backStackEntry ->
-                    val id = backStackEntry.arguments?.getInt("peliculaId") ?: 0
-
-                    val context = LocalContext.current
-                    val app = context.applicationContext as DAMFlixApplication
-
-                    val detalleViewModel: DetallePeliculaViewModel = viewModel(
-                        factory = DetallePeliculaViewModelFactory(app.repository)
-                    )
-                    PantallaDetalleScreen(
+                    val id = backStackEntry.arguments?.getString("peliculaId") ?: ""
+                    DetallePeliculaCloudScreen(
                         peliculaId = id,
-                        viewModel = detalleViewModel,
-                        onVolver = { navController.popBackStack()}
+                        viewModel = firestoreViewModel,
+                        onVolver = { navController.popBackStack() }
+                    )
+                }
+
+                // Explorar API REST (Retrofit + TVMaze)
+                composable(Ruta.Explorar.path) {
+                    PantallaExplorarScreen(
+                        viewModel = explorarViewModel,
+                        onPeliculaImportada = { navController.navigate(Ruta.Catalogo.path) }
                     )
                 }
             }
         }
     }
 }
-
