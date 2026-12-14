@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.damflix.R
 import com.example.damflix.model.PeliculaCloud
+import com.example.damflix.ui.components.CaratulaPeliculaImage
 import com.example.damflix.viewmodel.FirestorePeliculaViewModel
 
 @Composable
@@ -73,6 +74,15 @@ fun TarjetaPeliculaCloudItem(
             modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            CaratulaPeliculaImage(
+                posterUrl = pelicula.posterUrl,
+                tituloPelicula = pelicula.titulo,
+                ancho = 56.dp,
+                alto = 80.dp
+            )
+
+            Spacer(modifier = Modifier.width(12.dp))
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = pelicula.titulo, style = MaterialTheme.typography.titleMedium)
                 Text(

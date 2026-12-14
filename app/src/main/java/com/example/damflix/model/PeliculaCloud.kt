@@ -11,4 +11,5 @@ data class PeliculaCloud (
     val esVista: Boolean = false,
     val esFavorita: Boolean = false ,
     val posterUrl: String = "",
+    val trailerUrl: String = ""
 )
